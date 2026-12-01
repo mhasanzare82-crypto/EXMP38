@@ -29,9 +29,7 @@ class StorageService {
 
   Future<List<FileEntry>> listDirectory(String path) async {
     final directory = Directory(path);
-    if (!await directory.exists()) {
-      throw FileSystemException('پوشه در دسترس نیست', path);
-    }
+    if (!await directory.exists()) throw FileSystemException('پوشه در دسترس نیست', path);
     final entities = await directory.list(followLinks: false).toList();
     final entries = <FileEntry>[];
     for (final entity in entities) {
@@ -61,8 +59,7 @@ class StorageService {
   Future<FileEntry?> entryForPath(String path) async {
     try {
       final type = await FileSystemEntity.type(path, followLinks: false);
-      if (type != FileSystemEntityType.file &&
-          type != FileSystemEntityType.directory) return null;
+      if (type != FileSystemEntityType.file && type != FileSystemEntityType.directory) return null;
       final stat = await FileStat.stat(path);
       return FileEntry(
         path: path,
@@ -116,13 +113,14 @@ class StorageService {
       final type = await FileSystemEntity.type(source, followLinks: false);
       if (type == FileSystemEntityType.notFound) continue;
       if (type == FileSystemEntityType.directory &&
-          (p.equals(destinationDirectory, source) ||
-              p.isWithin(source, destinationDirectory))) {
+          (p.equals(destinationDirectory, source) || p.isWithin(source, destinationDirectory))) {
         throw FileSystemException('انتقال یا کپی پوشه به داخل خودش مجاز نیست', source);
       }
-      final target = await _availableDestination(
-        p.join(destinationDirectory, p.basename(source)),
-      );
+      if (move && p.equals(p.dirname(source), destinationDirectory)) {
+        result[source] = source;
+        continue;
+      }
+      final target = await _availableDestination(p.join(destinationDirectory, p.basename(source)));
       if (move) {
         try {
           if (type == FileSystemEntityType.directory) {
@@ -143,29 +141,20 @@ class StorageService {
   }
 
   Future<String> _availableDestination(String proposed) async {
-    if (await FileSystemEntity.type(proposed) == FileSystemEntityType.notFound) {
-      return proposed;
-    }
+    if (await FileSystemEntity.type(proposed) == FileSystemEntityType.notFound) return proposed;
     final parent = p.dirname(proposed);
     final name = p.basenameWithoutExtension(proposed);
     final extension = p.extension(proposed);
     for (var index = 1; index < 10000; index++) {
       final candidate = p.join(parent, '$name ($index)$extension');
-      if (await FileSystemEntity.type(candidate) == FileSystemEntityType.notFound) {
-        return candidate;
-      }
+      if (await FileSystemEntity.type(candidate) == FileSystemEntityType.notFound) return candidate;
     }
     throw const FileSystemException('نام یکتایی برای فایل مقصد پیدا نشد');
   }
 
-  Future<void> _copyEntity(
-    String source,
-    String destination,
-    FileSystemEntityType type,
-  ) async {
+  Future<void> _copyEntity(String source, String destination, FileSystemEntityType type) async {
     if (type == FileSystemEntityType.directory) {
-      final target = Directory(destination);
-      await target.create(recursive: true);
+      await Directory(destination).create(recursive: true);
       await for (final child in Directory(source).list(followLinks: false)) {
         if (child is Link) continue;
         final childType = await FileSystemEntity.type(child.path, followLinks: false);

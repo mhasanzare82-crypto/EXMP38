@@ -34,7 +34,7 @@ jobs:
         run: flutter test --no-pub
 
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --verbose
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

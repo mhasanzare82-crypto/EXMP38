@@ -59,7 +59,7 @@ class StorageService {
   Future<FileEntry?> entryForPath(String path) async {
     try {
       final type = await FileSystemEntity.type(path, followLinks: false);
-      if (type != FileSystemEntityType.file && type != FileSystemEntityType.directory) return null;
+      if (type != FileSystemEntityType.file && type != FileSystemEntityType.directory) {\n        return null;\n      }
       final stat = await FileStat.stat(path);
       return FileEntry(
         path: path,

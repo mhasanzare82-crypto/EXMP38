@@ -355,7 +355,7 @@ class _FileManagerScreenState extends State<FileManagerScreen> with WidgetsBindi
         const SizedBox(height: 8),
         SizedBox(height: 72, child: ListView.separated(
           scrollDirection: Axis.horizontal, itemCount: _pinsEntries.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          separatorBuilder: (context, index) => const SizedBox(width: 8),
           itemBuilder: (context, index) {
             final entry = _pinsEntries[index];
             return Material(
@@ -487,7 +487,7 @@ class _FileManagerScreenState extends State<FileManagerScreen> with WidgetsBindi
                 : _visible.isEmpty ? Center(child: Text(_query.isEmpty ? 'این پوشه خالی است.' : 'فایلی پیدا نشد.'))
                 : RefreshIndicator(onRefresh: _refreshEntries, child: ListView.separated(
                     physics: const AlwaysScrollableScrollPhysics(), itemCount: _visible.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1, indent: 54),
+                    separatorBuilder: (context, index) => const Divider(height: 1, indent: 54),
                     itemBuilder: (context, index) => _row(_visible[index])))),
             ]),
         bottomNavigationBar: _selecting

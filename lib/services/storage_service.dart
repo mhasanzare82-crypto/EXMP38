@@ -1,8 +1,6 @@
 import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
-
 import '../models/file_entry.dart';
 import '../models/storage_root.dart';
 
@@ -34,7 +32,6 @@ class StorageService {
     if (!await directory.exists()) {
       throw FileSystemException('پوشه در دسترس نیست', path);
     }
-
     final entities = await directory.list(followLinks: false).toList();
     final entries = <FileEntry>[];
     for (final entity in entities) {
@@ -45,12 +42,13 @@ class StorageService {
         if (!isDirectory && stat.type != FileSystemEntityType.file) continue;
         entries.add(FileEntry(
           path: entity.path,
+          name: p.basename(entity.path),
           isDirectory: isDirectory,
           size: isDirectory ? 0 : stat.size,
           modified: stat.modified,
         ));
       } on FileSystemException {
-        // Ignore inaccessible individual entries; keep the rest of the folder usable.
+        // Keep the rest of the folder available when one entry cannot be read.
       }
     }
     entries.sort((a, b) {
@@ -64,12 +62,11 @@ class StorageService {
     try {
       final type = await FileSystemEntity.type(path, followLinks: false);
       if (type != FileSystemEntityType.file &&
-          type != FileSystemEntityType.directory) {
-        return null;
-      }
+          type != FileSystemEntityType.directory) return null;
       final stat = await FileStat.stat(path);
       return FileEntry(
         path: path,
+        name: p.basename(path),
         isDirectory: type == FileSystemEntityType.directory,
         size: type == FileSystemEntityType.file ? stat.size : 0,
         modified: stat.modified,
@@ -91,7 +88,7 @@ class StorageService {
   Future<String> renamePath(String source, String newName) async {
     final trimmed = newName.trim();
     if (trimmed.isEmpty || trimmed == '.' || trimmed == '..' ||
-        trimmed.contains('/') || trimmed.contains(r'\\')) {
+        trimmed.contains('/') || trimmed.contains(String.fromCharCode(92))) {
       throw const FileSystemException('نام فایل معتبر نیست');
     }
     final destination = p.join(p.dirname(source), trimmed);
@@ -101,8 +98,10 @@ class StorageService {
     final type = await FileSystemEntity.type(source, followLinks: false);
     if (type == FileSystemEntityType.directory) {
       await Directory(source).rename(destination);
-    } else {
+    } else if (type == FileSystemEntityType.file) {
       await File(source).rename(destination);
+    } else {
+      throw const FileSystemException('فایل مبدا پیدا نشد');
     }
     return destination;
   }
@@ -119,12 +118,8 @@ class StorageService {
       if (type == FileSystemEntityType.directory &&
           (p.equals(destinationDirectory, source) ||
               p.isWithin(source, destinationDirectory))) {
-        throw FileSystemException(
-          'انتقال یا کپی پوشه به داخل خودش مجاز نیست',
-          source,
-        );
+        throw FileSystemException('انتقال یا کپی پوشه به داخل خودش مجاز نیست', source);
       }
-
       final target = await _availableDestination(
         p.join(destinationDirectory, p.basename(source)),
       );
@@ -169,13 +164,12 @@ class StorageService {
     FileSystemEntityType type,
   ) async {
     if (type == FileSystemEntityType.directory) {
-      final targetDirectory = Directory(destination);
-      await targetDirectory.create(recursive: true);
+      final target = Directory(destination);
+      await target.create(recursive: true);
       await for (final child in Directory(source).list(followLinks: false)) {
         if (child is Link) continue;
         final childType = await FileSystemEntity.type(child.path, followLinks: false);
-        final childTarget = p.join(destination, p.basename(child.path));
-        await _copyEntity(child.path, childTarget, childType);
+        await _copyEntity(child.path, p.join(destination, p.basename(child.path)), childType);
       }
     } else if (type == FileSystemEntityType.file) {
       await Directory(p.dirname(destination)).create(recursive: true);
@@ -198,9 +192,4 @@ class StorageService {
       return false;
     }
   }
-
-  String parentOf(String path) => p.dirname(path);
-  bool isSameOrChild(String path, String parent) =>
-      p.equals(path, parent) || p.isWithin(parent, path);
-  String relativeTo(String path, String parent) => p.relative(path, from: parent);
 }
